@@ -1,0 +1,6 @@
+{
+  "name": "ISL Studio",
+  "description": "Bidirectional English and Hindi to Indian Sign Language translation studio with speech transcription, animated sign playback, and live camera sign recognition.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
