@@ -1,122 +1,135 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from "react";
+import "./App.css";
 
-function App() {
-  const [count, setCount] = useState(0)
+const API = "http://localhost:8000";
+const EXAMPLES = ["Hello my name Priya", "मैं कल स्कूल जाऊँगा", "What is your name?"];
+
+export default function App() {
+  const [text, setText] = useState("");
+  const [reorder, setReorder] = useState(true);
+  const [result, setResult] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function translate(input) {
+    const value = (input ?? text).trim();
+    if (!value) return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch(`${API}/text-to-isl`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: value, lang: "en", reorder }),
+      });
+      if (!res.ok) throw new Error(`Server returned ${res.status}`);
+      setResult(await res.json());
+    } catch {
+      setResult(null);
+      setError(
+        "Can't reach the backend. In the backend folder, activate the virtual environment and run: uvicorn app.main:app --reload --port 8000"
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function runExample(example) {
+    setText(example);
+    translate(example);
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <main className="page">
+      <header className="head">
+        <h1>Text to Indian Sign Language</h1>
+        <p>Type English or Hindi. See the sign sequence.</p>
+      </header>
+
+      <label htmlFor="input" className="field-label">
+        Your sentence
+      </label>
+      <textarea
+        id="input"
+        rows={3}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Hello, मैं school जाना"
+      />
+
+      <div className="actions">
+        <div className="row">
+          <button className="primary" onClick={() => translate()} disabled={loading || !text.trim()}>
+            {loading ? "Translating" : "Show signs"}
+          </button>
+          <label className="check">
+            <input type="checkbox" checked={reorder} onChange={(e) => setReorder(e.target.checked)} />
+            Use ISL word order
+          </label>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
+        <div className="examples" role="group" aria-label="Example sentences">
+          {EXAMPLES.map((ex) => (
+            <button key={ex} className="ghost" onClick={() => runExample(ex)}>
+              {ex}
+            </button>
+          ))}
         </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
+      </div>
+
+      <section aria-live="polite" className="results">
+        {error && <p className="error">{error}</p>}
+
+        {!error && !result && (
+          <p className="empty">Enter a sentence above, or pick an example, to see its signs.</p>
+        )}
+
+        {result && result.items.length === 0 && (
+          <p className="empty">No words found. Try a different sentence.</p>
+        )}
+
+        {result && result.items.length > 0 && (
+          <>
+            <p className="gloss-line">
+              <span className="gloss-label">Gloss</span> {result.gloss_sequence.join("  ")}
+              {result.is_question && <span className="badge">Question</span>}
+            </p>
+
+            {result.warnings?.map((w) => (
+              <p key={w} className="warning">{w}</p>
+            ))}
+
+            <ol className="strip">
+              {result.items.map((item, i) => (
+                <li key={`${i}-${item.gloss ?? item.word}`} className={`card ${item.type}`}>
+                  {item.type === "sign" ? (
+                    <>
+                      <span className="gloss">{item.gloss}</span>
+                      {item.clip ? (
+                        <video src={`${API}${item.clip}`} muted loop playsInline controls />
+                      ) : (
+                        <span className="note">No clip yet</span>
+                      )}
+                      {item.ambiguous && <span className="note flag">Check this sign</span>}
+                    </>
+                  ) : (
+                    <>
+                      <span className="gloss">{item.word}</span>
+                      <span className="letters">{item.letters.join(" ") || "?"}</span>
+                      <span className="note">
+                        {item.needs_transliteration
+                          ? "Could not convert to letters"
+                          : item.approximate
+                            ? "Fingerspelled (approximate spelling)"
+                            : "Fingerspelled"}
+                      </span>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
       </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+    </main>
+  );
 }
-
-export default App
